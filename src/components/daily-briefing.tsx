@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { sendBriefingAction } from "@/app/actions";
 import type { DailyBriefingResponse } from "@/lib/gemini";
 import type { NewsItem } from "@/lib/news";
 import type { Stock } from "@/lib/stock";
@@ -12,7 +13,8 @@ type State =
   | { status: "success"; data: DailyBriefingResponse };
 
 type SendState =
-  | { status: "idle" | "sending" | "sent" }
+  | { status: "idle" | "sending" }
+  | { status: "sent"; saveError?: string }
   | { status: "error"; message: string };
 
 const BUTTON =
@@ -116,16 +118,12 @@ function SendEmailButton({ data }: { data: DailyBriefingResponse }) {
   async function send() {
     setState({ status: "sending" });
     try {
-      const res = await fetch("/api/send-email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.error ?? `伺服器回應 ${res.status}`);
-      }
-      setState({ status: "sent" });
+      const result = await sendBriefingAction(data);
+      setState(
+        result.ok
+          ? { status: "sent", saveError: result.saveError }
+          : { status: "error", message: result.error },
+      );
     } catch (error) {
       setState({
         status: "error",
@@ -144,9 +142,14 @@ function SendEmailButton({ data }: { data: DailyBriefingResponse }) {
       >
         {state.status === "sending" ? "寄送中…" : "寄到我的信箱"}
       </button>
-      {state.status === "sent" && (
+      {state.status === "sent" && !state.saveError && (
         <p className="text-sm text-green-700 dark:text-green-400">
-          已寄出，請到信箱查看。
+          已寄出並存檔，請到信箱查看。
+        </p>
+      )}
+      {state.status === "sent" && state.saveError && (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          信已寄出，但紀錄沒有存進資料庫：{state.saveError}
         </p>
       )}
       {state.status === "error" && (

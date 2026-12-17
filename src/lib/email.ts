@@ -148,18 +148,31 @@ export function createBriefingEmail(data: DailyBriefingResponse) {
   return { subject: `每日晨報｜${dateText}`, html: renderHtml(data, dateText) };
 }
 
+export type SentEmail = {
+  resendId: string;
+  to: string;
+  subject: string;
+  sentAt: Date;
+};
+
 export async function sendEmail(email: {
   subject: string;
   html: string;
-}): Promise<void> {
+}): Promise<SentEmail> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error("缺少環境變數 RESEND_API_KEY");
 
   // Resend SDK 失敗時不會拋出錯誤，而是放在 error 回傳
-  const { error } = await new Resend(apiKey).emails.send({
+  const { data, error } = await new Resend(apiKey).emails.send({
     from: FROM,
     to: TO,
     ...email,
   });
   if (error) throw new Error(`Resend：${error.message}`);
+  return {
+    resendId: data.id,
+    to: TO,
+    subject: email.subject,
+    sentAt: new Date(),
+  };
 }
