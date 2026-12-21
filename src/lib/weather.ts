@@ -19,7 +19,7 @@ type OpenMeteoResponse = {
   };
 };
 
-const LOCATION = { name: "台北", latitude: "25.033", longitude: "121.5654" };
+const LOCATION = { name: "高雄", latitude: "22.6273", longitude: "120.3014" };
 
 // WMO 天氣代碼
 function describeWeather(code: number): string {
