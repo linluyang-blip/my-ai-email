@@ -21,6 +21,12 @@ export async function saveEmailRecord(
   }).save();
 }
 
+/** 指定日期（YYYY-MM-DD）的晨報是否有寄出紀錄 */
+export async function hasEmailRecord(date: string): Promise<boolean> {
+  await connectDB();
+  return (await EmailRecordModel.exists({ date })) !== null;
+}
+
 /** /api/email-records 的單筆格式；不含收件人與 Resend ID */
 export type EmailRecordItem = {
   id: string;
