@@ -26,17 +26,35 @@ function rocToIsoDate(value: string): string {
   return `${Number(year) + 1911}-${month}-${day}`;
 }
 
+const ATTEMPT_TIMEOUT_MS = 6_000;
+
+/** 從海外機房連線偶爾會卡住，失敗時立刻重試一次 */
+async function fetchWithRetry(url: string): Promise<Response> {
+  const fetchOnce = async () => {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`櫃買中心回應 ${res.status}`);
+    return res;
+  };
+
+  try {
+    return await fetchOnce();
+  } catch (error) {
+    console.warn("[stock] 請求失敗，準備重試", error);
+    return fetchOnce();
+  }
+}
+
 async function fetchMonth(month: string): Promise<string[][]> {
   const params = new URLSearchParams({
     response: "json",
     code: STOCK.symbol,
     date: `${month.replace("-", "/")}/01`,
   });
-  const res = await fetch(
+  const res = await fetchWithRetry(
     `https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?${params}`,
-    { signal: AbortSignal.timeout(10_000) },
   );
-  if (!res.ok) throw new Error(`櫃買中心回應 ${res.status}`);
   const body: TpexResponse = await res.json();
   // 當月尚無交易資料時 data 為空陣列
   return body.tables?.[0]?.data ?? [];
