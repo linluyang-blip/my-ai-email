@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Briefing, BriefingData } from "@/lib/gemini";
+import type { Gold } from "@/lib/gold";
 import type { NewsItem } from "@/lib/news";
 import type { Stock } from "@/lib/stock";
 import type { Weather } from "@/lib/weather";
@@ -14,14 +15,16 @@ const timeFormatter = new Intl.DateTimeFormat("zh-TW", {
 });
 
 type BriefingContentProps = {
-  data: BriefingData & {
+  data: Omit<BriefingData, "gold"> & {
+    /** undefined 代表加入黃金報價之前的舊紀錄，不顯示這個區塊 */
+    gold?: Gold | null;
     briefing: Briefing | null;
     errors?: Record<string, string>;
   };
 };
 
 export function BriefingContent({ data }: BriefingContentProps) {
-  const { briefing, weather, stock, news, errors = {} } = data;
+  const { briefing, weather, stock, gold, news, errors = {} } = data;
 
   return (
     <>
@@ -54,6 +57,16 @@ export function BriefingContent({ data }: BriefingContentProps) {
           <Failure message={errors.stock} label="股價" />
         )}
       </Section>
+
+      {gold !== undefined && (
+        <Section title="黃金報價" summary={briefing?.goldSummary}>
+          {gold ? (
+            <GoldDetails gold={gold} />
+          ) : (
+            <Failure message={errors.gold} label="黃金報價" />
+          )}
+        </Section>
+      )}
 
       <Section title="科技新聞" summary={briefing?.newsSummary}>
         {news ? (
@@ -126,29 +139,64 @@ function WeatherDetails({ weather }: { weather: Weather }) {
   );
 }
 
-function StockDetails({ stock }: { stock: Stock }) {
+const price = (value: number) => value.toLocaleString("zh-TW");
+
+function PriceChange({
+  value,
+  change,
+  changePercent,
+}: {
+  value: number;
+  change: number;
+  changePercent: number;
+}) {
   // 台股慣例：紅漲綠跌
   const color =
-    stock.change > 0
+    change > 0
       ? "text-red-600 dark:text-red-400"
-      : stock.change < 0
+      : change < 0
         ? "text-green-700 dark:text-green-400"
         : "";
-  const sign = stock.change > 0 ? "+" : "";
-  const price = (value: number) => value.toLocaleString("zh-TW");
+  const sign = change > 0 ? "+" : "";
 
   return (
+    <p className="flex flex-wrap items-baseline gap-x-3">
+      <span className="text-4xl font-semibold tabular-nums">
+        {price(value)} 元
+      </span>
+      <span className={`font-medium tabular-nums ${color}`}>
+        {sign}
+        {change}（{sign}
+        {changePercent}%）
+      </span>
+    </p>
+  );
+}
+
+function GoldDetails({ gold }: { gold: Gold }) {
+  return (
     <>
-      <p className="flex flex-wrap items-baseline gap-x-3">
-        <span className="text-4xl font-semibold tabular-nums">
-          {price(stock.close)} 元
-        </span>
-        <span className={`font-medium tabular-nums ${color}`}>
-          {sign}
-          {stock.change}（{sign}
-          {stock.changePercent}%）
-        </span>
+      <PriceChange
+        value={gold.twdPerGram}
+        change={gold.change}
+        changePercent={gold.changePercent}
+      />
+      <p className={`mt-1 text-sm ${MUTED}`}>
+        每公克，{gold.date} 國際金價換算，非銀行牌價
       </p>
+      <Stats items={[["國際金價（每盎司）", `${price(gold.usdPerOunce)} 美元`]]} />
+    </>
+  );
+}
+
+function StockDetails({ stock }: { stock: Stock }) {
+  return (
+    <>
+      <PriceChange
+        value={stock.close}
+        change={stock.change}
+        changePercent={stock.changePercent}
+      />
       <p className={`mt-1 text-sm ${MUTED}`}>
         {stock.name} {stock.symbol}，{stock.date} 收盤
       </p>

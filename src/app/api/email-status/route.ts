@@ -5,7 +5,7 @@ import { hasEmailRecord } from "@/lib/email-record";
 
 /**
  * 給 cron-job.org 在寄信排程之後呼叫，需帶 Authorization: Bearer <CRON_SECRET>。
- * 今天沒有寄信紀錄時回應 500，由 cron-job.org 寄出失敗通知；
+ * 今天沒有成功寄出的紀錄時回應 500，由 cron-job.org 寄出失敗通知；
  * 不用 Resend 通知，因為 Resend 本身故障時通知也會寄不出去。
  */
 export async function GET(request: Request) {
@@ -26,9 +26,9 @@ export async function GET(request: Request) {
     );
   }
 
-  console.error(`[email-status] ${date} 沒有寄信紀錄`);
+  console.error(`[email-status] ${date} 沒有成功寄出的紀錄`);
   return Response.json(
-    { ok: false, date, error: "今天沒有寄信紀錄，可能是寄信失敗或紀錄沒有存檔" },
+    { ok: false, date, error: "今天沒有成功寄出的紀錄，可能是寄信失敗或紀錄沒有存檔" },
     { status: 500 },
   );
 }

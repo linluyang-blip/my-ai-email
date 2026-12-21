@@ -1,5 +1,6 @@
 import { toTaipeiDate } from "./date";
 import { generateBriefing, type DailyBriefingResponse } from "./gemini";
+import { getGoldPrice } from "./gold";
 import { getTodayTechNews } from "./news";
 import { getPreviousClose } from "./stock";
 import { getTodayWeather } from "./weather";
@@ -18,14 +19,15 @@ export async function getDailyBriefing(): Promise<DailyBriefingResponse> {
     }
   }
 
-  const [weather, stock, news] = await Promise.all([
+  const [weather, stock, gold, news] = await Promise.all([
     attempt("weather", getTodayWeather()),
     attempt("stock", getPreviousClose()),
+    attempt("gold", getGoldPrice()),
     attempt("news", getTodayTechNews()),
   ]);
   const briefing = await attempt(
     "briefing",
-    generateBriefing({ weather, stock, news }),
+    generateBriefing({ weather, stock, gold, news }),
   );
 
   return {
@@ -33,6 +35,7 @@ export async function getDailyBriefing(): Promise<DailyBriefingResponse> {
     briefing,
     weather,
     stock,
+    gold,
     news,
     errors,
   };

@@ -36,6 +36,12 @@ async function fetchRecords(): Promise<State> {
   }
 }
 
+function summarize(records: EmailRecordItem[]): string {
+  const failed = records.filter((record) => record.status === "failed").length;
+  const sent = `已寄出 ${records.length - failed} 封`;
+  return `${sent}${failed > 0 ? `，失敗 ${failed} 次` : ""}，新的在前`;
+}
+
 export function EmailRecords() {
   const [state, setState] = useState<State>({ status: "loading" });
 
@@ -63,7 +69,7 @@ export function EmailRecords() {
           <h1 className="text-3xl font-semibold">每日晨報</h1>
           <p className={`mt-1 min-h-6 ${MUTED}`}>
             {state.status === "success" &&
-              `已寄出 ${state.records.length} 封，新的在前`}
+              summarize(state.records)}
           </p>
         </div>
         <button
@@ -107,6 +113,8 @@ function RecordItem({
   record: EmailRecordItem;
   defaultOpen: boolean;
 }) {
+  const failed = record.status === "failed";
+
   return (
     <details
       open={defaultOpen}
@@ -116,9 +124,19 @@ function RecordItem({
         <div>
           <p className="font-semibold">
             {dateFormatter.format(new Date(`${record.date}T00:00:00+08:00`))}
+            <span
+              className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
+                failed
+                  ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"
+                  : "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
+              }`}
+            >
+              {failed ? "寄信失敗" : "已寄出"}
+            </span>
           </p>
           <p className={`mt-0.5 text-sm ${MUTED}`}>
-            {sentAtFormatter.format(new Date(record.sentAt))} 寄出・{record.subject}
+            {sentAtFormatter.format(new Date(record.sentAt))}{" "}
+            {failed ? "嘗試寄出" : "寄出"}・{record.subject}
           </p>
         </div>
         <span
@@ -129,6 +147,11 @@ function RecordItem({
         </span>
       </summary>
       <div className="px-5 pb-8">
+        {failed && (
+          <p className="mt-4 break-words text-red-700 dark:text-red-400">
+            失敗原因：{record.error ?? "不明"}
+          </p>
+        )}
         <BriefingContent data={record} />
       </div>
     </details>
