@@ -1,7 +1,7 @@
 import { toTaipeiDate } from "./date";
 import { generateBriefing, type DailyBriefingResponse } from "./gemini";
 import { getTodayTechNews } from "./news";
-import { getTsmcPreviousClose } from "./stock";
+import { getPreviousClose } from "./stock";
 import { getTodayWeather } from "./weather";
 
 /** 取得今天的晨報；單一來源失敗時記錄在 errors，不影響其他資料 */
@@ -20,7 +20,7 @@ export async function getDailyBriefing(): Promise<DailyBriefingResponse> {
 
   const [weather, stock, news] = await Promise.all([
     attempt("weather", getTodayWeather()),
-    attempt("stock", getTsmcPreviousClose()),
+    attempt("stock", getPreviousClose()),
     attempt("news", getTodayTechNews()),
   ]);
   const briefing = await attempt(

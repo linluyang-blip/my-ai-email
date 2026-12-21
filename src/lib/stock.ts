@@ -13,11 +13,14 @@ export type Stock = {
   changePercent: number;
 };
 
-type TwseResponse = { stat: string; data?: string[][] };
+type TpexResponse = { tables?: { data?: string[][] }[] };
+
+// 立端是上櫃股票，資料來自櫃買中心，不在證交所
+const STOCK = { symbol: "6245", name: "立端" };
 
 const toNumber = (value: string) => Number(value.replace(/[^\d.-]/g, ""));
 
-// 證交所使用民國年，例如 115/12/14
+// 櫃買中心使用民國年，例如 115/12/14
 function rocToIsoDate(value: string): string {
   const [year, month, day] = value.trim().split("/");
   return `${Number(year) + 1911}-${month}-${day}`;
@@ -26,17 +29,17 @@ function rocToIsoDate(value: string): string {
 async function fetchMonth(month: string): Promise<string[][]> {
   const params = new URLSearchParams({
     response: "json",
-    stockNo: "2330",
-    date: `${month.replace("-", "")}01`,
+    code: STOCK.symbol,
+    date: `${month.replace("-", "/")}/01`,
   });
   const res = await fetch(
-    `https://www.twse.com.tw/exchangeReport/STOCK_DAY?${params}`,
+    `https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?${params}`,
     { signal: AbortSignal.timeout(10_000) },
   );
-  if (!res.ok) throw new Error(`證交所回應 ${res.status}`);
-  const body: TwseResponse = await res.json();
-  // 當月尚無交易資料時沒有 data
-  return body.data ?? [];
+  if (!res.ok) throw new Error(`櫃買中心回應 ${res.status}`);
+  const body: TpexResponse = await res.json();
+  // 當月尚無交易資料時 data 為空陣列
+  return body.tables?.[0]?.data ?? [];
 }
 
 function previousMonth(month: string): string {
@@ -44,8 +47,8 @@ function previousMonth(month: string): string {
   return new Date(Date.UTC(year, m - 2, 1)).toISOString().slice(0, 7);
 }
 
-/** 取得台積電在今天之前最近一個交易日的股價 */
-export async function getTsmcPreviousClose(): Promise<Stock> {
+/** 取得立端在今天之前最近一個交易日的股價 */
+export async function getPreviousClose(): Promise<Stock> {
   const today = toTaipeiDate(new Date());
   const month = today.slice(0, 7);
   const findLatest = (rows: string[][]) =>
@@ -54,14 +57,13 @@ export async function getTsmcPreviousClose(): Promise<Stock> {
   const row =
     findLatest(await fetchMonth(month)) ??
     findLatest(await fetchMonth(previousMonth(month)));
-  if (!row) throw new Error("證交所查無台積電股價");
+  if (!row) throw new Error(`櫃買中心查無${STOCK.name}股價`);
 
-  // 欄位：日期、成交股數、成交金額、開盤、最高、最低、收盤、漲跌價差、成交筆數
+  // 欄位：日期、成交張數、成交仟元、開盤、最高、最低、收盤、漲跌、筆數
   const close = toNumber(row[6]);
   const change = toNumber(row[7]);
   return {
-    symbol: "2330",
-    name: "台積電",
+    ...STOCK,
     date: rocToIsoDate(row[0]),
     open: toNumber(row[3]),
     high: toNumber(row[4]),

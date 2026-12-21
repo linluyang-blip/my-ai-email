@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "每日晨報",
-  description: "今天的天氣、台積電股價、科技新聞與一段鼓勵",
+  description: "今天的天氣、立端股價、科技新聞與一段鼓勵",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

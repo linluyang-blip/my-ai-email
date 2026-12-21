@@ -24,7 +24,7 @@ export type DailyBriefingResponse = BriefingData & {
 
 const FIELDS = {
   weatherSummary: "今天天氣的重點與穿著或帶傘建議，1 到 2 句",
-  stockSummary: "台積電股價表現，需寫出交易日期，1 到 2 句，不提供投資建議",
+  stockSummary: "立端股價表現，需寫出交易日期，1 到 2 句，不提供投資建議",
   newsSummary: "今天科技新聞的重點統整，2 到 4 句",
   encouragement: "溫暖、具體、不落俗套的鼓勵，可自然呼應今天的資訊，2 到 3 句",
 } satisfies Record<keyof Briefing, string>;

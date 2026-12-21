@@ -43,7 +43,11 @@ export function BriefingContent({ data }: BriefingContentProps) {
         )}
       </Section>
 
-      <Section title="台積電股價" summary={briefing?.stockSummary}>
+      {/* 舊紀錄可能是其他股票，所以用紀錄裡的名稱 */}
+      <Section
+        title={`${stock?.name ?? ""}股價`}
+        summary={briefing?.stockSummary}
+      >
         {stock ? (
           <StockDetails stock={stock} />
         ) : (

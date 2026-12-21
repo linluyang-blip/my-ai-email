@@ -130,7 +130,7 @@ ${
     : ""
 }
 ${section("今日天氣", briefing?.weatherSummary, weather && weatherDetails(weather))}
-${section("台積電股價", briefing?.stockSummary, stock && stockDetails(stock))}
+${section("立端股價", briefing?.stockSummary, stock && stockDetails(stock))}
 ${section("科技新聞", briefing?.newsSummary, news && newsDetails(news))}
 </table>
 </td>
