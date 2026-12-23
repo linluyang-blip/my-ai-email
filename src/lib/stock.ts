@@ -65,9 +65,7 @@ function previousMonth(month: string): string {
   return new Date(Date.UTC(year, m - 2, 1)).toISOString().slice(0, 7);
 }
 
-/** 取得立端在今天之前最近一個交易日的股價 */
-export async function getPreviousClose(): Promise<Stock> {
-  const today = toTaipeiDate(new Date());
+async function getTpexClose(today: string): Promise<Stock> {
   const month = today.slice(0, 7);
   const findLatest = (rows: string[][]) =>
     rows.findLast((row) => rocToIsoDate(row[0]) < today);
@@ -90,4 +88,73 @@ export async function getPreviousClose(): Promise<Stock> {
     change,
     changePercent: Number(((change / (close - change)) * 100).toFixed(2)),
   };
+}
+
+type YahooResponse = {
+  chart?: {
+    result?: {
+      timestamp?: number[];
+      indicators: {
+        quote: Record<"open" | "high" | "low" | "close", (number | null)[]>[];
+      };
+    }[];
+  };
+};
+
+const round = (value: number) => Number(value.toFixed(2));
+
+/** 備援來源；代號後綴 .TWO 代表上櫃股票 */
+async function getYahooClose(today: string): Promise<Stock> {
+  const res = await fetch(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${STOCK.symbol}.TWO?range=1mo&interval=1d`,
+    {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+    },
+  );
+  if (!res.ok) throw new Error(`Yahoo 股市回應 ${res.status}`);
+  const body: YahooResponse = await res.json();
+  const result = body.chart?.result?.[0];
+  const quote = result?.indicators.quote[0];
+
+  // 停止交易的日子各欄位可能是 null，直接略過
+  const days = (result?.timestamp ?? []).flatMap((timestamp, i) => {
+    const date = toTaipeiDate(new Date(timestamp * 1000));
+    const open = quote?.open?.[i];
+    const high = quote?.high?.[i];
+    const low = quote?.low?.[i];
+    const close = quote?.close?.[i];
+    if (date >= today || open == null || high == null || low == null || close == null)
+      return [];
+    return [{ date, open: round(open), high: round(high), low: round(low), close: round(close) }];
+  });
+  const latest = days.at(-1);
+  const previous = days.at(-2);
+  if (!latest || !previous) throw new Error(`Yahoo 股市查無${STOCK.name}股價`);
+
+  const change = round(latest.close - previous.close);
+  return {
+    ...STOCK,
+    ...latest,
+    change,
+    changePercent: round((change / previous.close) * 100),
+  };
+}
+
+/** 取得立端在今天之前最近一個交易日的股價；櫃買中心失敗時改用 Yahoo 股市 */
+export async function getPreviousClose(): Promise<Stock> {
+  const today = toTaipeiDate(new Date());
+  try {
+    return await getTpexClose(today);
+  } catch (tpexError) {
+    console.warn("[stock] 櫃買中心失敗，改用 Yahoo 股市", tpexError);
+    try {
+      return await getYahooClose(today);
+    } catch (yahooError) {
+      throw new AggregateError(
+        [tpexError, yahooError],
+        "櫃買中心與 Yahoo 股市都無法取得股價",
+      );
+    }
+  }
 }
